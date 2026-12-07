@@ -915,7 +915,8 @@
       const venSub=dias===null?"Se calcula con la 1ra clase":dias<0?`Vencio hace ${Math.abs(dias)} dia${Math.abs(dias)===1?"":"s"}`:dias===0?"Vence hoy":`Faltan ${dias} dia${dias===1?"":"s"}`;
       const venTone=dias===null?"":dias<0||dias===0?"is-danger":dias<=5?"is-warn":"";
       const sinClases=rem<=0;
-      html+=`<article class="pick-hero ${sinClases?"is-blocked":""}">
+      const vencidoCard=dias!==null&&dias<0;
+      html+=`<article class="pick-hero ${sinClases||vencidoCard?"is-blocked":""}">`+(vencidoCard?`<div class="pick-alert">${icon("alert")}PLAN VENCIDO el ${escapeHtml(venTxt)} · debe renovar</div>`:rem<=0?`<div class="pick-alert">${icon("alert")}SIN CLASES · debe renovar</div>`:"")+`
         <div class="pick-hero-top">${avatar(s.name)}<div class="pick-hero-who"><strong>${escapeHtml(s.name)}</strong><small>${escapeHtml(s.code)} · ${escapeHtml(PLAN_LABELS[s.planType]||total+" clases")}</small></div>${studentStatusBadge(s)}</div>
         <div class="pick-hero-body">
           ${miniRing(rem,total,92)}
@@ -926,7 +927,7 @@
           </div>
         </div>
         ${sinClases?`<div class="checkin-warning danger" style="margin:0">Sin clases disponibles: renueva el plan antes de registrar.</div>`:""}
-        <div class="pick-hero-actions">${sinClases?`<button class="btn primary lg" type="button" data-action="renew-student" data-id="${id}">${icon("refresh")}Renovar plan</button>`:`<button class="btn primary lg" type="button" data-action="register-class" data-id="${id}">${icon("check")}Registrar clase</button>`}<button class="btn outline" type="button" data-action="go-to-student" data-id="${id}">${icon("user")}Ver ficha</button></div>
+        <div class="pick-hero-actions">${sinClases?`<button class="btn primary lg" type="button" data-action="renew-student" data-id="${id}">${icon("refresh")}Renovar plan</button>`:`<button class="btn primary lg" type="button" data-action="register-class" data-id="${id}">${icon("check")}Registrar clase</button>${vencidoCard?`<button class="btn outline" type="button" data-action="renew-student" data-id="${id}">${icon("refresh")}Renovar</button>`:""}`}<button class="btn outline" type="button" data-action="go-to-student" data-id="${id}">${icon("user")}Ver ficha</button></div>
       </article>`;
       if(rest.length) html+=`<p class="pick-more">Otros resultados</p>`;
     }
@@ -1471,12 +1472,19 @@
     const vencidoHoy=planVencido(student);
     const vencDate=calcularVencimiento(student);
     const diasParaVencerCk=vencDate?Math.ceil((vencDate-new Date())/(1000*60*60*24)):null;
-    const vencColor=vencidoHoy?"var(--danger-ink)":(diasParaVencerCk!==null&&diasParaVencerCk<=5)?"var(--accent-dark)":"var(--ink)";
     const vencText=vencDate?new Intl.DateTimeFormat("es-CO",{day:"2-digit",month:"short",year:"numeric"}).format(vencDate):"Sin definir";
+    const estadoCk=vencidoHoy?"vencido":remainingNow<=0?"terminado":"ok";
+    const avisoCk=estadoCk==="ok"&&((diasParaVencerCk!==null&&diasParaVencerCk<=3)||remainingNow===1);
+    const diasAbs=diasParaVencerCk===null?0:Math.abs(diasParaVencerCk);
+    const vencLabel=vencidoHoy?"Su plan vencio el":"Su plan vence el";
+    const vencSub=!vencDate?"":vencidoHoy?(diasAbs<=1?"Vencio hace 1 dia":"Vencio hace "+diasAbs+" dias")+" · debe renovar":diasParaVencerCk===0?"Vence hoy":diasParaVencerCk===1?"Vence manana":"Faltan "+diasParaVencerCk+" dias";
+    const vencTone=vencidoHoy?"is-danger":(diasParaVencerCk!==null&&diasParaVencerCk<=5)?"is-warn":"";
+    const iniCk=inicioPlan(student);
     let extraHtml="";
-    if(vencidoHoy) extraHtml='<div class="checkin-warning danger">El plan de este alumno ya vencio por fecha — esta clase se registra fuera del periodo del plan.</div>';
+    if(estadoCk==="vencido") extraHtml='<div class="checkin-alert danger"><strong>PLAN VENCIDO</strong><span>La clase de hoy se registro fuera de su plan. Debe renovar para seguir tomando clases.</span></div>';
+    else if(estadoCk==="terminado") extraHtml='<div class="checkin-alert warn"><strong>ULTIMA CLASE DEL PLAN</strong><span>Ya no le quedan clases. Debe renovar antes de su proxima clase.</span></div>';
     if(!guardadoOk) extraHtml+='<div class="checkin-warning danger">No se pudo confirmar en la nube (revisa la conexion). Se reintentara automaticamente — no cierres la app hasta que el indicador vuelva a verde.</div>';
-    const avisarBtnHtml=(student.phone&&remainingNow<=1)
+    const avisarBtnHtml=(student.phone&&estadoCk==="ok"&&remainingNow===1)
       ? `<button class="btn wa block" type="button" data-action="notify-student" data-id="${escapeHtml(student.id)}" style="margin-bottom:4px">${icon("message")}Avisar por WhatsApp que le quedan pocas clases</button>`
       : "";
     const C=2*Math.PI*52, frac=totalNow?Math.max(0,Math.min(1,remainingNow/totalNow)):0;
@@ -1484,11 +1492,11 @@
     const overlay=document.createElement("div");
     overlay.id="checkin-overlay";
     overlay.innerHTML=`
-      <div class="checkin-modal" role="alertdialog" aria-label="Clase registrada">
-        <div class="checkin-top">
-          <div class="checkin-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+      <div class="checkin-modal ${estadoCk!=="ok"?"is-alert":""}" role="alertdialog" aria-label="${estadoCk==="vencido"?"Plan vencido":estadoCk==="terminado"?"Ultima clase del plan":"Clase registrada"}">
+        <div class="checkin-top ${estadoCk==="vencido"?"is-blocked":estadoCk==="terminado"?"is-last":""}">
+          <div class="checkin-check">${estadoCk==="ok"?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5v7"/><path d="M12 17.5h.01"/></svg>'}</div>
           <h2 class="checkin-name">${escapeHtml(student.name)}</h2>
-          <p class="checkin-code">${escapeHtml(student.code)} · CLASE REGISTRADA</p>
+          <p class="checkin-code">${escapeHtml(student.code)} · ${estadoCk==="vencido"?"PLAN VENCIDO":estadoCk==="terminado"?"ULTIMA CLASE DEL PLAN":"CLASE REGISTRADA"}</p>
           <svg class="wave" viewBox="0 0 400 34" preserveAspectRatio="none"><path d="M0 18 C70 2 130 34 200 18 S330 2 400 18 V34 H0Z" fill="#fff"/></svg>
         </div>
         <div class="checkin-body">
@@ -1497,29 +1505,40 @@
             <div><b style="color:${remainColor}">${remainingNow<=0?"0":remainingNow}</b><small>restantes</small></div>
           </div>
           <div class="checkin-clases-hoy">${icon("check")}${clasesHoy === 1 ? "1 clase registrada hoy" : clasesHoy+" clases registradas hoy"}</div>
+          ${estadoCk!=="ok"?extraHtml:""}
+          <div class="checkin-venc ${vencTone}">${icon("flag")}<span>${vencLabel}</span><strong>${vencText}</strong>${vencSub?`<small>${vencSub}</small>`:""}</div>
           <div class="checkin-stats">
             <div class="checkin-stat">Usadas del plan<strong>${usedNow} <span style="font-weight:600;color:var(--muted)">de ${totalNow}</span></strong></div>
-            <div class="checkin-stat">Su plan vence<strong style="color:${vencColor}">${vencText}</strong></div>
+            <div class="checkin-stat">Inicio del plan<strong>${iniCk?shortDate(iniCk):"Hoy"}</strong></div>
           </div>
           ${arrancaHoy?`<div class="callout ok" style="margin-bottom:10px;text-align:left;font-size:.8rem">${icon("play")}<span><strong>Hoy empieza su plan.</strong> Tiene ${textoVigencia(student.planType)} desde hoy, hasta el ${vencText}.</span></div>`:""}
-          ${extraHtml}
+          ${estadoCk==="ok"?extraHtml:""}
           ${avisarBtnHtml}
         </div>
-        <div class="checkin-auto" title="Se cierra solo"><i></i></div>
+        ${estadoCk!=="ok"?`<div class="checkin-actions">
+          <button class="btn primary lg" type="button" data-action="renew-from-block" data-id="${escapeHtml(student.id)}">${icon("refresh")}Renovar ahora</button>
+          ${student.phone?`<button class="btn wa" type="button" data-action="notify-vencimiento" data-id="${escapeHtml(student.id)}">${icon("message")}Avisarle por WhatsApp</button>`:""}
+          <button class="btn ghost" type="button" data-action="close-checkin-overlay">Cerrar</button>
+        </div>`:`<div class="checkin-auto" title="Se cierra solo"><i style="animation-duration:${avisoCk?7:4}s"></i></div>`}
       </div>`;
     document.body.appendChild(overlay);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{ const v=overlay.querySelector(".checkin-ring .val"); if(v) v.style.strokeDashoffset=v.dataset.target; }));
 
     // Cerrar automaticamente tras 2.8s y reactivar camara
-    const closeTimer=setTimeout(()=>{
+    // Si el plan vencio o se acabo, la pantalla roja/naranja NO se cierra
+    // sola: queda hasta que alguien la cierre, para que nadie la pase por alto.
+    const closeTimer=estadoCk!=="ok"?null:setTimeout(()=>{
       overlay.remove();
       if((source==="qr"||source==="qr-url")&&activeView==="checkin") startScanner();
-    },4000);
+    },avisoCk?7000:4000);
 
-    // Tambien cerrar si el usuario toca el overlay
-    overlay.addEventListener("click",()=>{
-      clearTimeout(closeTimer);
+    // Cerrar si el usuario toca el overlay (o un boton dentro)
+    overlay.addEventListener("click",(ev)=>{
+      if(estadoCk!=="ok"&&!ev.target.closest("[data-action]")&&ev.target.closest(".checkin-modal")) return;
+      if(closeTimer) clearTimeout(closeTimer);
+      const act=ev.target.closest("[data-action]")?.dataset.action;
       overlay.remove();
+      if(act==="renew-from-block") return;
       if((source==="qr"||source==="qr-url")&&activeView==="checkin") setTimeout(()=>startScanner(),200);
     });
 
@@ -1548,7 +1567,8 @@
           <svg class="wave" viewBox="0 0 400 34" preserveAspectRatio="none"><path d="M0 18 C70 2 130 34 200 18 S330 2 400 18 V34 H0Z" fill="#fff"/></svg>
         </div>
         <div class="checkin-body" style="margin-top:6px">
-          <div class="checkin-warning danger" style="text-align:center;font-weight:700;font-size:.88rem">Sin clases disponibles (0 de ${total}).</div>
+          <div class="checkin-alert danger"><strong>${planVencido(student)?"PLAN VENCIDO · SIN CLASES":"PLAN TERMINADO · SIN CLASES"}</strong><span>Uso ${total} de ${total} clases.</span></div>
+          ${(()=>{ const vB=calcularVencimiento(student); if(!vB) return ""; const venc=planVencido(student); return `<div class="checkin-venc ${venc?"is-danger":""}">${icon("flag")}<span>${venc?"Su plan vencio el":"Su plan vence el"}</span><strong>${new Intl.DateTimeFormat("es-CO",{day:"2-digit",month:"short",year:"numeric"}).format(vB)}</strong></div>`; })()}
           <p style="font-size:.84rem;color:var(--muted);text-align:center;margin:4px 0 16px">Este alumno no puede tomar el servicio hasta que confirmes el pago y renueves su plan.</p>
         </div>
         <div class="checkin-actions">
@@ -1845,8 +1865,13 @@
     else { phone = digits; }
     const diasRestantes = v ? Math.ceil((v - new Date())/(1000*60*60*24)) : null;
     let msg = "Hola "+student.name.split(" ")[0]+"! Te escribimos de ACQUA NATACION. ";
-    if(diasRestantes!==null && diasRestantes<=0){
-      msg += "Esperamos que estes muy bien. Queremos recordarte que tu plan esta proximo a su fin. Comunicate con nosotros para renovarlo y seguir nadando.";
+    const vTxt = v ? new Intl.DateTimeFormat("es-CO",{day:"numeric",month:"long"}).format(v) : "";
+    if(diasRestantes!==null && diasRestantes<0){
+      msg += "Esperamos que estes muy bien. Te contamos que tu plan vencio el "+vTxt+". Comunicate con nosotros para renovarlo y seguir nadando.";
+    } else if(r<=0){
+      msg += "Esperamos que estes muy bien. Ya usaste todas las clases de tu plan. Comunicate con nosotros para renovarlo y seguir nadando.";
+    } else if(diasRestantes!==null && diasRestantes===0){
+      msg += "Te recordamos que tu plan vence hoy. Comunicate con nosotros para renovarlo y seguir nadando.";
     } else if(diasRestantes!==null && diasRestantes<=3){
       msg += "Tu plan vence en "+diasRestantes+" dia(s). Te invitamos a agendar pronto o comunicarte con nosotros para renovarlo.";
     } else {
@@ -2611,8 +2636,10 @@
         if(activeView==="checkin") setTimeout(()=>startScanner(),150);
         break;
       }
+      case "close-checkin-overlay": document.getElementById("checkin-overlay")?.remove(); break;
       case "renew-from-block": {
         document.getElementById("checkin-blocked-overlay")?.remove();
+        document.getElementById("checkin-overlay")?.remove();
         renewModalStudentId=id; renewModalChangePlan=false; render();
         (async()=>{ await refreshStudentFromCloud(id); if(renewModalStudentId===id) render(); })();
         break;

@@ -1758,3 +1758,53 @@ div.field.incl-field { display: grid; gap: 8px; font-size: .8rem; font-weight: 7
   .students-list-panel td.actions .btn.icon { min-width: 40px; min-height: 42px; padding: 0 7px; flex: 0 1 auto; }
   .students-list-panel td.actions details.menu .btn.icon { min-width: 36px; }
 }
+
+/* ===== V12: plan vencido / terminado bien visible al registrar clase ===== */
+#checkin-overlay:has(.checkin-modal.is-alert), #checkin-blocked-overlay { background: rgba(120,14,32,.62); }
+.checkin-modal.is-alert, .checkin-modal.blocked { box-shadow: 0 0 0 4px rgba(229,72,77,.45), var(--shadow-lg); animation: pop-in 420ms var(--ease-spring), alert-pulse 1.6s 500ms ease-in-out 3; }
+@keyframes alert-pulse { 50% { box-shadow: 0 0 0 12px rgba(229,72,77,.18), var(--shadow-lg); } }
+.checkin-top.is-last { background: radial-gradient(120% 90% at 50% 0%, #FDBA74 0%, #F97316 55%, #C2410C 100%); }
+.checkin-modal.is-alert:has(.checkin-top.is-last) { box-shadow: 0 0 0 4px rgba(249,115,22,.45), var(--shadow-lg); }
+#checkin-overlay:has(.checkin-top.is-last) { background: rgba(124,45,18,.6); }
+.checkin-alert { display: grid; gap: 3px; margin: 0 0 10px; padding: 12px 14px; border-radius: 16px; text-align: center; position: relative; }
+.checkin-alert strong { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: .04em; }
+.checkin-alert span { font-size: .82rem; line-height: 1.35; }
+.checkin-alert.danger { background: var(--danger); color: #fff; box-shadow: 0 10px 24px -12px rgba(190,18,60,.7); }
+.checkin-alert.warn { background: #FFF1E6; color: #9A3412; border: 1.5px solid rgba(249,115,22,.55); }
+.checkin-modal.blocked .checkin-alert { margin-top: 2px; }
+.checkin-venc { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; row-gap: 0; margin: 0 0 10px; padding: 12px 16px; border-radius: 16px; text-align: left; background: var(--primary-tint); border: 1.5px solid rgba(26,86,219,.22); color: var(--blue-700); }
+.checkin-venc svg { grid-row: 1 / span 3; width: 26px; height: 26px; }
+.checkin-venc span { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; opacity: .85; }
+.checkin-venc strong { font-family: var(--font-display); font-size: 1.55rem; line-height: 1.1; letter-spacing: -.02em; color: var(--navy-900); }
+.checkin-venc small { font-size: .8rem; font-weight: 700; }
+.checkin-venc.is-warn { background: #FFF4E5; border-color: rgba(249,115,22,.5); color: #C2410C; }
+.checkin-venc.is-warn strong { color: #9A3412; }
+.checkin-venc.is-danger { background: var(--danger-tint); border: 2px solid var(--danger); color: var(--danger-ink); }
+.checkin-venc.is-danger strong { color: var(--danger); font-size: 1.75rem; }
+.checkin-modal.is-alert .checkin-actions { margin-top: 6px; }
+.pick-alert { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; background: var(--danger); color: #fff; font-weight: 800; font-size: .82rem; letter-spacing: .04em; }
+.pick-alert svg { width: 16px; height: 16px; }
+.pick-hero.is-blocked { box-shadow: 0 0 0 2px var(--danger), var(--shadow); }
+.checkin-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.checkin-modal.is-alert .checkin-top { padding-top: 20px; }
+.checkin-modal.is-alert .checkin-check { width: 62px; height: 62px; margin-bottom: 8px; }
+.checkin-modal.is-alert .checkin-ring { width: 108px; height: 108px; }
+.checkin-modal.is-alert .checkin-ring b { font-size: 2rem; }
+.checkin-modal.is-alert .checkin-clases-hoy { margin: 2px 0 10px; }
+@media (max-height: 700px) {
+  #checkin-overlay, #checkin-blocked-overlay { padding: 12px; }
+  .checkin-modal.is-alert .checkin-stats, .checkin-modal.is-alert .checkin-clases-hoy { display: none; }
+  .checkin-modal.is-alert .checkin-ring { width: 92px; height: 92px; margin-bottom: 8px; }
+  .checkin-modal.is-alert .checkin-ring b { font-size: 1.7rem; }
+}
+/* V12: tarjeta rapida — columnas que no desbordan y alerta pegada arriba */
+.pick-stats { grid-template-columns: repeat(3, minmax(0,1fr)); }
+@media (max-width: 1280px) { .pick-stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 700px) { .pick-stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@container (max-width: 560px) { .pick-stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.pick-hero-actions { flex-wrap: wrap; }
+.pick-hero-actions .btn { min-width: 0; }
+.pick-hero-actions .btn.lg { flex: 1 1 100%; }
+@container (min-width: 561px) { .pick-hero-actions .btn.lg { flex: 1 1 0; } }
+.pick-hero-actions .btn.outline { flex: 1 1 0; }
+.pick-hero > .pick-alert { margin-bottom: -14px; position: relative; z-index: 1; }
