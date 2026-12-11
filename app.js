@@ -502,10 +502,19 @@
     vence.setDate(vence.getDate()+dias);
     return vence;
   }
+  // Dias de calendario entre hoy y la fecha de vencimiento (0 = vence hoy,
+  // negativo = ya vencio). El plan es valido TODO el dia del vencimiento,
+  // hasta las 11:59 pm; se bloquea desde el dia siguiente.
+  function diasCalendario(fecha){
+    if(!fecha) return null;
+    const a=new Date(fecha); a.setHours(0,0,0,0);
+    const b=new Date(); b.setHours(0,0,0,0);
+    return Math.round((a-b)/86400000);
+  }
   function planVencido(student){
     const v=calcularVencimiento(student);
     if(!v) return false;
-    return new Date()>v;
+    return diasCalendario(v)<0;
   }
   function calcularEdad(birthdate){
     if(!birthdate) return null;
@@ -579,7 +588,7 @@
       .map(s => {
         const v = calcularVencimiento(s);
         if(!v) return null;
-        const diff = Math.ceil((v - hoy) / (1000*60*60*24));
+        const diff = diasCalendario(v);
         const r = remainingClasses(s);
         return { student: s, vence: v, diasRestantes: diff, clasesRestantes: r };
       })
@@ -741,7 +750,7 @@
     const items=[];
     state.students.filter(s=>s.status==="active").forEach(s=>{
       const v=calcularVencimiento(s); const r=remainingClasses(s);
-      const dias=v?Math.ceil((v-hoy)/DAY):null;
+      const dias=v?diasCalendario(v):null;
       let group=null;
       if(dias!==null&&dias<=7&&r>0) group=dias<0?"vencido":dias===0?"hoy":dias<=3?"pronto":"semana";
       else if(r<=0) group="sinclases";
@@ -899,7 +908,7 @@
   }
   function planFechas(student){
     const ini=inicioPlan(student), ven=calcularVencimiento(student);
-    const dias=ven?Math.ceil((ven-new Date())/(1000*60*60*24)):null;
+    const dias=ven?diasCalendario(ven):null;
     return {ini,ven,dias};
   }
   function renderStudentPickList(students){
@@ -926,8 +935,8 @@
             <div><span>${icon("check")}Clases</span><strong>Lleva ${used} de ${total}</strong><small>${Math.max(0,rem)} disponible${rem===1?"":"s"}</small></div>
           </div>
         </div>
-        ${sinClases?`<div class="checkin-warning danger" style="margin:0">Sin clases disponibles: renueva el plan antes de registrar.</div>`:""}
-        <div class="pick-hero-actions">${sinClases?`<button class="btn primary lg" type="button" data-action="renew-student" data-id="${id}">${icon("refresh")}Renovar plan</button>`:`<button class="btn primary lg" type="button" data-action="register-class" data-id="${id}">${icon("check")}Registrar clase</button>${vencidoCard?`<button class="btn outline" type="button" data-action="renew-student" data-id="${id}">${icon("refresh")}Renovar</button>`:""}`}<button class="btn outline" type="button" data-action="go-to-student" data-id="${id}">${icon("user")}Ver ficha</button></div>
+        ${vencidoCard?`<div class="checkin-warning danger" style="margin:0">Plan vencido: no puede tomar la clase hasta renovar (o extender la vigencia con clave de administrador).</div>`:sinClases?`<div class="checkin-warning danger" style="margin:0">Sin clases disponibles: renueva el plan antes de registrar.</div>`:""}
+        <div class="pick-hero-actions">${sinClases||vencidoCard?`<button class="btn primary lg" type="button" data-action="renew-student" data-id="${id}">${icon("refresh")}Renovar plan</button>${vencidoCard&&!sinClases?`<button class="btn outline" type="button" data-action="open-extend" data-id="${id}">${icon("lock")}Extender</button>`:""}`:`<button class="btn primary lg" type="button" data-action="register-class" data-id="${id}">${icon("check")}Registrar clase</button>`}<button class="btn outline" type="button" data-action="go-to-student" data-id="${id}">${icon("user")}Ver ficha</button></div>
       </article>`;
       if(rest.length) html+=`<p class="pick-more">Otros resultados</p>`;
     }
@@ -997,8 +1006,8 @@
       const progress=total?Math.min(100,Math.max(0,(used/total)*100)):0;
       const progCls=remaining<=0?"is-out":remaining<=2?"is-low":"";
       const endDate=calcularVencimiento(student);
-      const vencido=endDate&&endDate.getTime()<Date.now();
-      const diasParaVencer=endDate?Math.ceil((endDate-Date.now())/(1000*60*60*24)):null;
+      const vencido=endDate&&diasCalendario(endDate)<0;
+      const diasParaVencer=endDate?diasCalendario(endDate):null;
       const venceCls=vencido?"is-late":(diasParaVencer!==null&&diasParaVencer<=5)?"is-soon":"";
       const id=escapeHtml(student.id);
       const menu=`<details class="menu"><summary class="btn icon" title="Mas acciones" aria-label="Mas acciones para ${escapeHtml(student.name)}">${icon("more")}</summary><div class="menu-list" role="menu">
@@ -1432,7 +1441,11 @@
     // de nuevo. Esto es distinto del caso "vencido por fecha con clases
     // sin usar", que sigue siendo solo un aviso (esas clases ya las pago
     // y no las ha gastado).
-    if(remainingClasses(student)<=0){
+    // BLOQUEO por fecha (pedido del cliente 9-dic): si el plan ya vencio
+    // (desde el dia siguiente a la fecha de vencimiento) NO se registra la
+    // clase aunque le queden clases. Se desbloquea renovando, o con
+    // "Extender vigencia" (pide la clave de administrador).
+    if(remainingClasses(student)<=0||planVencido(student)){
       if((source==="qr"||source==="qr-url")) stopScanner(false);
       showBlockedCheckin(student);
       return;
@@ -1471,7 +1484,7 @@
     const remainColor=remainingNow<=0?"var(--danger)":remainingNow<=2?"var(--warning)":"var(--success)";
     const vencidoHoy=planVencido(student);
     const vencDate=calcularVencimiento(student);
-    const diasParaVencerCk=vencDate?Math.ceil((vencDate-new Date())/(1000*60*60*24)):null;
+    const diasParaVencerCk=vencDate?diasCalendario(vencDate):null;
     const vencText=vencDate?new Intl.DateTimeFormat("es-CO",{day:"2-digit",month:"short",year:"numeric"}).format(vencDate):"Sin definir";
     const estadoCk=vencidoHoy?"vencido":remainingNow<=0?"terminado":"ok";
     const avisoCk=estadoCk==="ok"&&((diasParaVencerCk!==null&&diasParaVencerCk<=3)||remainingNow===1);
@@ -1559,7 +1572,7 @@
     const overlay=document.createElement("div");
     overlay.id="checkin-blocked-overlay";
     overlay.innerHTML=`
-      <div class="checkin-modal blocked" role="alertdialog" aria-label="Sin clases disponibles">
+      <div class="checkin-modal blocked" role="alertdialog" aria-label="${planVencido(student)?"Plan vencido":"Sin clases disponibles"}">
         <div class="checkin-top is-blocked">
           <div class="checkin-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></svg></div>
           <h2 class="checkin-name">${escapeHtml(student.name)}</h2>
@@ -1567,18 +1580,69 @@
           <svg class="wave" viewBox="0 0 400 34" preserveAspectRatio="none"><path d="M0 18 C70 2 130 34 200 18 S330 2 400 18 V34 H0Z" fill="#fff"/></svg>
         </div>
         <div class="checkin-body" style="margin-top:6px">
-          <div class="checkin-alert danger"><strong>${planVencido(student)?"PLAN VENCIDO · SIN CLASES":"PLAN TERMINADO · SIN CLASES"}</strong><span>Uso ${total} de ${total} clases.</span></div>
+          ${(()=>{ const venc=planVencido(student), rem=remainingClasses(student);
+            if(venc) return `<div class="checkin-alert danger"><strong>PLAN VENCIDO</strong><span>No puede tomar la clase. Debe renovar su plan: comuniquese con su asesor.</span></div>${rem>0?`<p class="blocked-note">Tenia ${rem} clase${rem===1?"":"s"} sin usar; al renovar empieza un plan nuevo.</p>`:""}`;
+            return `<div class="checkin-alert danger"><strong>SIN CLASES DISPONIBLES</strong><span>Uso ${total} de ${total} clases. Debe renovar su plan: comuniquese con su asesor.</span></div>`; })()}
           ${(()=>{ const vB=calcularVencimiento(student); if(!vB) return ""; const venc=planVencido(student); return `<div class="checkin-venc ${venc?"is-danger":""}">${icon("flag")}<span>${venc?"Su plan vencio el":"Su plan vence el"}</span><strong>${new Intl.DateTimeFormat("es-CO",{day:"2-digit",month:"short",year:"numeric"}).format(vB)}</strong></div>`; })()}
-          <p style="font-size:.84rem;color:var(--muted);text-align:center;margin:4px 0 16px">Este alumno no puede tomar el servicio hasta que confirmes el pago y renueves su plan.</p>
+          <p style="font-size:.84rem;color:var(--muted);text-align:center;margin:4px 0 16px">El ingreso NO se registro. Se habilita al confirmar el pago y renovar el plan.</p>
         </div>
         <div class="checkin-actions">
           <button class="btn primary lg" type="button" data-action="renew-from-block" data-id="${escapeHtml(student.id)}">${icon("refresh")} Renovar ahora</button>
+          ${student.phone?`<button class="btn wa" type="button" data-action="notify-vencimiento" data-id="${escapeHtml(student.id)}">${icon("message")}Avisarle por WhatsApp</button>`:""}
+          ${planVencido(student)&&remainingClasses(student)>0?`<button class="btn outline" type="button" data-action="open-extend" data-id="${escapeHtml(student.id)}">${icon("lock")}Extender vigencia (administrador)</button>`:""}
           <button class="btn ghost" type="button" data-action="close-blocked-checkin">Cerrar</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
   }
 
+
+  /* EXTENDER VIGENCIA (casos especiales, con clave de administrador) */
+  function showExtendModal(studentId){
+    const student=getStudent(studentId); if(!student) return;
+    document.getElementById("extendModal")?.remove();
+    const v=calcularVencimiento(student);
+    const fmt=d=>new Intl.DateTimeFormat("es-CO",{day:"2-digit",month:"short",year:"numeric"}).format(d);
+    const hasta=n=>{ const d=new Date(); d.setDate(d.getDate()+n); return fmt(d); };
+    const el=document.createElement("div");
+    el.id="extendModal"; el.className="modal-backdrop"; el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.style.zIndex="10001";
+    el.innerHTML=`<div class="modal-panel" style="max-width:460px;margin:auto"><div class="modal-header"><div style="display:flex;gap:14px;align-items:center">${avatar(student.name)}<div><span class="eyebrow">Caso especial</span><h3>Extender vigencia</h3></div></div><button class="btn icon" type="button" aria-label="Cerrar" data-action="close-extend">${icon("x")}</button></div><div class="modal-body">
+      <p style="margin:0 0 12px;color:var(--ink-2)"><strong>${escapeHtml(student.name)}</strong> · ${v?(planVencido(student)?"vencio el ":"vence el ")+fmt(v):"sin fecha"} · le quedan <strong>${remainingClasses(student)}</strong> clase(s).</p>
+      <form id="extendForm" class="field-grid" autocomplete="off">
+        <input type="hidden" name="studentId" value="${escapeHtml(student.id)}">
+        <fieldset class="extend-opts" style="grid-column:1/-1"><legend>Habilitar hasta</legend>
+          <label><input type="radio" name="dias" value="0" required><span>Solo hoy<small>${hasta(0)}</small></span></label>
+          <label><input type="radio" name="dias" value="3"><span>3 dias<small>${hasta(3)}</small></span></label>
+          <label><input type="radio" name="dias" value="7" checked><span>7 dias<small>${hasta(7)}</small></span></label>
+          <label><input type="radio" name="dias" value="15"><span>15 dias<small>${hasta(15)}</small></span></label>
+        </fieldset>
+        <label class="field" style="grid-column:1/-1">Clave de administrador<input name="adminPass" type="password" autocomplete="current-password" required placeholder="La misma de Ajustes"></label>
+        <p class="hint" style="grid-column:1/-1;margin:0">No suma clases: solo le da mas dias para usar las que ya tiene. Queda anotado en las notas del alumno.</p>
+        <div style="grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" type="button" data-action="close-extend">Cancelar</button><button class="btn primary" type="submit">${icon("check")}Extender</button></div>
+      </form></div></div>`;
+    document.body.appendChild(el);
+    el.querySelector('[name="adminPass"]')?.focus();
+  }
+  function extenderVigencia(student,dias){
+    // Se corre la fecha de inicio del plan para que el nuevo vencimiento
+    // caiga en (hoy + dias). No requiere cambios en la base de datos.
+    const vAntes=calcularVencimiento(student);
+    if(!vAntes) return false;
+    for(let i=0;i<3;i++){
+      const v=calcularVencimiento(student);
+      const delta=(dias)-diasCalendario(v);
+      if(delta===0) break;
+      const ini=inicioPlan(student); if(!ini) return false;
+      const nuevo=new Date(ini); nuevo.setDate(nuevo.getDate()+delta);
+      student.planStartedAt=nuevo.toISOString();
+    }
+    const vNuevo=calcularVencimiento(student);
+    const fmt=d=>new Intl.DateTimeFormat("es-CO",{day:"2-digit",month:"short",year:"numeric"}).format(d);
+    const nota="["+fmt(new Date())+"] Vigencia extendida por administrador: vencia "+fmt(vAntes)+", ahora vence "+fmt(vNuevo)+".";
+    student.notes=(student.notes?String(student.notes).trim()+"\n":"")+nota;
+    student.updatedAt=new Date().toISOString();
+    return vNuevo;
+  }
 
   /* PAGOS DE ALUMNOS */
   let payModalStudentId = null;
@@ -1863,7 +1927,7 @@
     if(hasPlus || digits.length > 10){ phone = digits; }
     else if(digits.length===10&&digits.startsWith("3")){ phone = "57"+digits; }
     else { phone = digits; }
-    const diasRestantes = v ? Math.ceil((v - new Date())/(1000*60*60*24)) : null;
+    const diasRestantes = v ? diasCalendario(v) : null;
     let msg = "Hola "+student.name.split(" ")[0]+"! Te escribimos de ACQUA NATACION. ";
     const vTxt = v ? new Intl.DateTimeFormat("es-CO",{day:"numeric",month:"long"}).format(v) : "";
     if(diasRestantes!==null && diasRestantes<0){
@@ -2636,6 +2700,8 @@
         if(activeView==="checkin") setTimeout(()=>startScanner(),150);
         break;
       }
+      case "open-extend": { document.getElementById("checkin-blocked-overlay")?.remove(); showExtendModal(id); break; }
+      case "close-extend": { document.getElementById("extendModal")?.remove(); if(activeView==="checkin") setTimeout(()=>startScanner(),150); break; }
       case "close-checkin-overlay": document.getElementById("checkin-overlay")?.remove(); break;
       case "renew-from-block": {
         document.getElementById("checkin-blocked-overlay")?.remove();
@@ -2814,6 +2880,26 @@
       _supa.auth.signInWithPassword({ email:ADMIN_EMAIL, password:pass })
         .then(({ error })=>{ if(error) setToast("Contrasena incorrecta."); else { settingsUnlocked=true; setToast("Acceso a ajustes concedido."); render(); } })
         .catch(()=>setToast("Error de conexion al verificar."));
+      return;
+    }
+    if(form.id==="extendForm"){
+      const fd=new FormData(form); const pass=String(fd.get("adminPass")||""); const dias=Math.max(0,Math.min(60,Number(fd.get("dias")||0)));
+      const stE=getStudent(String(fd.get("studentId")||"")); if(!stE) return;
+      if(!_supa){ setToast("Sin conexion. No se puede verificar la clave."); return; }
+      const btnE=form.querySelector('button[type="submit"]'); if(btnE) btnE.disabled=true;
+      _supa.auth.signInWithPassword({ email:ADMIN_EMAIL, password:pass })
+        .then(async ({ error })=>{
+          if(btnE) btnE.disabled=false;
+          if(error){ setToast("Clave de administrador incorrecta."); return; }
+          const vN=extenderVigencia(stE,dias);
+          if(!vN){ setToast("Este alumno aun no tiene fecha de inicio: no hace falta extender."); return; }
+          document.getElementById("extendModal")?.remove();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const ok=await saveStateImmediate(); if(!ok) debouncedCloudSave();
+          setToast(stE.name+": vigencia extendida hasta el "+new Intl.DateTimeFormat("es-CO",{day:"2-digit",month:"short"}).format(vN)+". Ya puede registrar la clase.");
+          render();
+        })
+        .catch(()=>{ if(btnE) btnE.disabled=false; setToast("Error de conexion al verificar."); });
       return;
     }
     if(form.id==="payForm"){ savePayment(form); return; }

@@ -1808,3 +1808,16 @@ div.field.incl-field { display: grid; gap: 8px; font-size: .8rem; font-weight: 7
 @container (min-width: 561px) { .pick-hero-actions .btn.lg { flex: 1 1 0; } }
 .pick-hero-actions .btn.outline { flex: 1 1 0; }
 .pick-hero > .pick-alert { margin-bottom: -14px; position: relative; z-index: 1; }
+
+/* ===== V13: bloqueo por plan vencido + extender vigencia ===== */
+.blocked-note { margin: -2px 0 8px; font-size: .78rem; color: var(--muted); text-align: center; }
+.extend-opts { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+.extend-opts legend { font-size: .78rem; font-weight: 700; color: var(--ink-2); margin-bottom: 8px; padding: 0; }
+.extend-opts label { position: relative; cursor: pointer; }
+.extend-opts input { position: absolute; opacity: 0; inset: 0; }
+.extend-opts span { display: grid; gap: 2px; padding: 10px 8px; border-radius: 14px; text-align: center; font-weight: 800; font-size: .88rem; color: var(--ink); background: var(--surface-soft); border: 1.5px solid var(--line-opaque); transition: all 160ms var(--ease-out); }
+.extend-opts small { font-size: .68rem; font-weight: 600; color: var(--muted); }
+.extend-opts input:checked + span { border-color: var(--primary); background: var(--primary-tint); color: var(--blue-700); box-shadow: 0 0 0 3px rgba(26,86,219,.12); }
+.extend-opts input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 420px) { .extend-opts { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+#extendModal { position: fixed; inset: 0; }
